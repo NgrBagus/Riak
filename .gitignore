@@ -1,0 +1,18 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Built by the pipelines, recreated on every run
+data/
+logs/
+models/
+
+# Editor and macOS files
+.history/
+.vscode/
+.idea/
+.DS_Store
+
+# Temporary files from write_json
+*.tmp
