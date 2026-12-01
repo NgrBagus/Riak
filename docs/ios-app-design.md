@@ -1,7 +1,7 @@
 # Riak iOS app: design
 
 Status: agreed (2026-11-30). Nothing here is built yet.
-Decisions so far: native iOS look (system fonts, grouped cards, Swift Charts, light and dark mode), iOS 17 minimum, no Figma (straight from this wireframe to SwiftUI previews).
+Decisions so far: iOS 17 minimum, no Figma (straight from this wireframe to SwiftUI previews), system font. Look: frosted-glass cards on a light-blue gradient in light mode, the same glass on a navy gradient (about #2E4A70 → #13284F) in dark mode, one blue accent (#2563EB light, #8DB4FF dark). Mockup: https://claude.ai/artifact/AekxR6iBmgtS6HK5KiuYnY (sample data, private).
 
 The app's job is the part Open-Meteo doesn't do: **tell a surfer whether Uluwatu is worth it in the next 24 hours, and when.**
 
@@ -11,60 +11,136 @@ The app's job is the part Open-Meteo doesn't do: **tell a surfer whether Uluwatu
 
 One screen. Pull to refresh. No tabs, no settings, no onboarding.
 
+The rule for this screen: **one cursor, one set of numbers.** The chart's vertical line *is* "now" when the app opens. Drag it and everything below follows that hour. So there's no separate "conditions now" list and no row of hour cards.
+
 ```
 ┌──────────────────────────────────────┐
-│ Uluwatu                     ⟳        │  nav title + refresh
+│ Uluwatu                   [ⓘ] [☾]   │  title, place + date; info, theme
+│ Bali, Indonesia · Sun 30 Nov         │
 │                                      │
-│ ┌──────────────────────────────────┐ │  ① Verdict card
-│ │ GOOD  6–9am                      │ │     best window, big
-│ │ Wind turns onshore after 11am    │ │     one-line warning
-│ │ 1.6 m · 14 s SW · offshore ESE   │ │     conditions at window start
+│ ┌──────────────────────────────────┐ │  ① Verdict
+│ │ Best time to surf                │ │     best window, very big
+│ │ 7–11am                     Good  │ │     label coloured by rating
+│ │ ──────────────────────────────── │ │
+│ │ ⚠ Wind turns onshore from 11am,  │ │     one-line warning
+│ │   waves get choppy               │ │
 │ └──────────────────────────────────┘ │
 │                                      │
-│ ┌──────────────────────────────────┐ │  ② Next 24 hours
-│ │ 2m ┤      ╭──╮                   │ │     line: wave height (m)
-│ │    ┤  ╭───╯  ╰──╮                │ │     dashed rule: now
-│ │ 1m ┤──╯         ╰────            │ │     strip below: one colour
-│ │    ▇▇▇▇▇▆▆▃▃▂▂▂▂▃▃▃▂▂▂▂▂▂▂▂       │ │     block per hour = rating
-│ │    6a   9a   12p   3p   6p  …    │ │     night hours dimmed
-│ └──────────────────────────────────┘ │
-│   tap/drag on chart → hour detail    │
-│                                      │
-│ ┌──────────────────────────────────┐ │  ③ Hour detail (follows the
-│ │ 7am · Good 7/10                  │ │     chart selection; defaults
-│ │ ✓ Size 1.6 m            +2       │ │     to the current hour)
-│ │ ✓ Period 14 s           +2       │ │     = the score breakdown
-│ │ ✓ Swell SW 215°         +2       │ │
-│ │ ✓ Wind 9 km/h ESE off   +3       │ │
-│ │ ✗ Tide low, rising      +0       │ │
+│ ┌──────────────────────────────────┐ │  ② Chart, the only control
+│ │ Wave height, 24 h [↩ Back to now]│ │     [↩ Back to now] once moved
+│ │            ┌1.4 m · now┐         │ │     bubble = value at the cursor
+│ │ 2m ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄    │ │
+│ │     ●╌╌╭──╮                      │ │     dashed cursor, drag left/right
+│ │ 1m ┄┄╯┊   ╰──╮  ░night░  ╭──     │ │     night shaded
+│ │ ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬    │ │     thin rating strip per hour
+│ │ 7am  12pm  6pm  12am  6am        │ │
 │ └──────────────────────────────────┘ │
 │                                      │
-│ ┌──────────────────────────────────┐ │  ④ Conditions now
-│ │ Swell   1.6 m  14 s  SW ↗        │ │     three rows, SF Symbols
-│ │ Wind    9 km/h  gust 18  ESE ↗   │ │     arrows rotate to direction
-│ │ Tide    0.4 m, rising (high 11am)│ │
-│ └──────────────────────────────────┘ │
+│ Right now               ● Good 7/10  │  ③ Heading follows the cursor
+│ ┌───────────────┐ ┌───────────────┐  │     ("Right now" / "At 2pm")
+│ │ Waves    ● OK │ │ Wave power ●OK│  │  four EQUAL tiles (112 pt high),
+│ │ 1.4 m         │ │ Medium        │  │  three lines each: name + tag,
+│ │ Head high ▲  ›│ │ 12.5 s apart ›│  │  one big value, one short line.
+│ └───────────────┘ └───────────────┘  │  Every tile opens its own sheet ›
+│ ┌───────────────┐ ┌───────────────┐  │
+│ │ Wind  ● Helps │ │ Tide  ● Hurts │  │
+│ │ Offshore      │ │ Low           │  │
+│ │ 9 km/h       ›│ │ ▲ high 11am  ›│  │
+│ └───────────────┘ └───────────────┘  │
 │                                      │
-│ Source: Open-Meteo forecast          │  ⑤ Footer, small grey text
-│ Weekly model check (30 Nov): no      │
-│ model beat Open-Meteo                │
-│ Updated 07:12 WITA                   │
+│ Forecast from Open-Meteo. This       │  ④ Footer, small grey text
+│ week's model check found no model    │
+│ that beat it, so it's shown as is.   │
+│ Updated 07:12 · times in WITA        │
 └──────────────────────────────────────┘
 ```
+
+### Plain words instead of jargon
+
+Surfers who don't know "swell" still get it. The rating math doesn't change, only the words:
+
+| Rating part | Tile | Big value | Small line |
+|---|---|---|---|
+| Size + swell direction | Waves | `1.4 m` | "Head high ▲" (▲ building / ▼ dropping vs 3 hours later) |
+| Period | Wave power | Strong (≥ 13 s) / Medium (10–13 s) / Weak | "12.5 s apart" |
+| Wind | Wind | Glassy / Offshore / Cross-off / Cross-on / Onshore | "9 km/h" |
+| Tide | Tide | Mid–high / Low | "▲ high 11am" or "▼ low 5pm" |
+
+**Fewer words rule:** a tile never wraps. One big value, one short line, no sentences. Anything that needs a sentence goes in that tile's sheet. Truncate with `.lineLimit(1)` as a safety net, but pick words that fit a 140 pt column at 28 pt.
+
+Size words: < 0.7 m Knee–waist, < 1.2 Waist–chest, < 1.8 Head high, < 2.8 Overhead, else Double overhead.
+Tile tag: full points → **Helps**, some → **OK**, none → **Hurts**. The Waves tile tags size and direction together (out of 4).
+
+### Top-right buttons
+
+The refresh button is gone: pull to refresh does that, and the app also refreshes on launch and when it comes back to the foreground. The two buttons are both 44 × 44 pt:
+
+- **ⓘ How the rating works.** Opens a sheet (`.presentationDetents([.large])`). Intro: "Each hour gets a score out of 10. Five checks, added up." Then the five checks, each with its max points and one short "Best …" line:
+  - Wave size (2): Best at 1.2–2.8 m.
+  - Wave direction (2): Best from the south-west.
+  - Wave power (2): Best with 13+ seconds between waves.
+  - Wind (3): Best blowing from the land.
+  - Tide (1): Best at mid to high tide.
+
+  Then the Poor / Fair / Good / Great scale and one footnote: "Under 0.5 m it's Flat. Best time = the best daylight stretch rated Good or better. Forecast: Open-Meteo." This is the "no black box" promise in one tap.
+- **☾ / ☀ Light or dark.** Shows a moon in light mode and a sun in dark mode. Store the choice with `@AppStorage("colorScheme")` and apply `.preferredColorScheme(...)` at the root. Keep it simple: two states only (follow the system until the user taps it once).
+
+### Dark mode
+
+Same layout, different `Theme`:
+
+| Token | Light | Dark |
+|---|---|---|
+| Background | light-blue gradient `#E4F0FF` → `#CFE3FF` → `#DDEBFF`, plus 2–3 soft blurred blobs (white, `#A9CCFF`, `#B5E0FF`) so the glass has something to blur | navy gradient `#2E4A70` → `#1A3260` → `#13284F` (top-left to bottom-right), plus two faint blue blobs |
+| Card (glass) | white at 55%, background blur 20 px, 1 px white at 80% edge, soft blue shadow | white at 8%, background blur 20 px, 1 px white at 16% edge, no shadow |
+| Text / secondary | `#16203A` / `#4F5A6E` | `#FFFFFF` / `#C3CDE0` |
+| Accent (line, cursor, arrow) | `#2563EB` | `#8DB4FF` |
+| Sheet | `#EEF5FF` at 92% with a strong blur (nearly solid, for reading), inner cards white at 70% | `#1B3160`, inner cards white at 7% |
+| Helps / OK / Hurts text | `#15803D` / `#B45309` / `#B91C1C` | `#6EE7A0` / `#FFC078` / `#FF9A9A` |
+
+In SwiftUI, put the solid colours in an asset catalog as colour sets with Any/Dark variants. The views then never check the scheme themselves; only the background gradient needs `@Environment(\.colorScheme)`.
+
+The glass needs no custom code: `.background(.ultraThinMaterial, in: .rect(cornerRadius: 20))` on each card, plus `.overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(edgeOpacity), lineWidth: 1))` for the edge (0.8 in light, 0.16 in dark). Put the gradient and blobs (a few blurred `Circle()`s) in a `ZStack` behind the `ScrollView`. Sheets get `.presentationBackground(.regularMaterial)`. iOS 26's `.glassEffect()` would also fit, but the app targets iOS 17, so use materials.
+
+Check text contrast on the real device: glass shows whatever is behind it, so keep the blobs soft and away from small grey text.
+
+### Detail sheets (tap any tile)
+
+Like the Weather app: `.sheet(item: $openTile)` with `.presentationDetents([.medium, .large])`. Every tile opens one, and all four share **one layout**, so it's one view to build, not four:
+
+1. **Header:** "Wind · right now", the big value, a coloured dot (Helps / OK / Hurts) and one short line. Close button top right.
+2. **One picture** that only this sheet has (below).
+3. **Next 24 hours:** 24 small bars of this one thing, the cursor's hour outlined, night hours faded. Every sheet colours its bars the same way, by **its own** points only (not the overall rating): full points = accent, some = accent at 45%, none = grey. Caption: "darker = better".
+4. **Why it matters:** one sentence. That's the only sentence in the sheet.
+
+| Sheet | Picture | Bars (colour) | Why it matters |
+|---|---|---|---|
+| Waves | Direction dial: north up, Bali shaded and labelled "Bali", the sea labelled "Ocean", best sector 195–240° green, arrow from `swell_wave_direction`. "From the south · OK angle". Then the swell vs chop bar: `swellShare = max(0, H² − windWaveH²) / H²` ("Mostly clean swell"), with a two-row legend under the bar: "● Swell — smooth, even waves from storms far away — 95%" and "● Chop — short, messy waves from local wind — 5%" | wave height | Waves from the south-west hit the reef straight on. |
+| Wave power | Weak / Medium / Strong meter | period | More time between waves means more push. 13 s or more is strong. |
+| Wind | No dial (a green "best" area over the land confused surfers). Instead a title ("Mostly from the sea") and two stacked rows like swell / chop: "● Offshore — from the land, smooths the waves" and "● Onshore — from the sea, makes them choppy", with a **Now** pill on the one that applies (neither when glassy). Two facts: Gusts, Turns onshore at | wind speed | For surfing, where the wind comes from matters more than how strong it is. |
+| Tide | Two facts: Next high, Next low | sea level | The reef works best at mid to high tide. |
+
+The dial (`DirectionDial(fromDegrees:, goodRange:)`) is only used by Waves. Wind, swell / chop and the score scale all use the same stacked legend row (`LegendRow(dot:, name:, text:, trailing:)`). The sheets follow the chart cursor's hour, so drag to 2pm, tap Wind, and you see 2pm's wind.
+
+### Touching the chart
+
+Yes, but keep it to the cursor you already have. Touch or drag anywhere on the chart and the cursor jumps there. The bubble shows the essentials, "9am · 1.6 m · Good", and the tiles below change to that hour. No extra pop-up: the tiles *are* the detail, and a pop-up would repeat them and cover the line. A **Back to now** button brings the cursor back: a filled accent pill (34 pt tall inside a 44 pt tap area) with a return arrow (SF Symbol `arrow.uturn.backward`), shown only after the cursor moves. Plain "Now" read as a label, not a button.
 
 States:
 
 | State | What shows |
 |---|---|
 | Loading (first launch) | Cards with `.redacted(reason: .placeholder)` |
-| Loaded | As above |
-| Refresh failed, old data cached | Old data + yellow line "Couldn't refresh, showing 07:12" |
+| Loaded | As above, cursor on now |
+| Refresh failed, old data cached | Old data + an orange line "Couldn't refresh, showing 07:12" |
 | Failed, nothing cached | `ContentUnavailableView` with a Retry button |
-| No good window today | Verdict reads "No good window. Best: Fair 7–8am" or "Flat" |
+| No good window today | Verdict reads "Fair 7–8am" with "No good window today", or "No good time" / Flat |
 
 Times are shown in **WITA (Asia/Makassar, UTC+8)**. Everything inside the app stays in UTC; convert only in the views.
 
-Why ③ matters for a portfolio: every rating is explainable from the screen itself. No black box.
+The chart cursor is the only control. In SwiftUI that's `.chartXSelection(value: $selectedHour)` on the `Chart`, with `selectedHour == nil` meaning now. VoiceOver gets Swift Charts' built-in audio graph, plus an `accessibilityValue` on the chart naming the selected hour.
+
+Why the tiles matter for a portfolio: every rating is explainable from the screen itself. No black box.
 
 ---
 
@@ -153,7 +229,7 @@ Decided: `offshoreFrom = 110°`, from the local knowledge that the SE trades blo
  cache last good responses (JSON in Caches/) for offline and failure states
 ```
 
-### The two requests (tested today, both return 96 hourly rows with no gaps)
+### The two requests (tested: with `past_days=2` and `forecast_days=3` each returns 120 hourly rows, no gaps)
 
 ```
 https://marine-api.open-meteo.com/v1/marine
@@ -202,9 +278,14 @@ This is the part that's easy to get wrong:
 
 Split it so everything with logic is a **pure function on plain structs**. Those get unit tests; the views stay thin.
 
+The Xcode project lives in **`src/ios/Riak/`**: `Riak.xcodeproj`, app code in `src/ios/Riak/Riak/`, tests in `src/ios/Riak/RiakTests/`. Folders are synchronized groups, so a file added in Finder shows up in Xcode.
+
 ```
-Riak/
+src/ios/Riak/Riak/
   RiakApp.swift
+  Assets.xcassets              colour sets (Any / Dark), app icon
+  Resources/
+    current.json               copy of models/current.json (the model pointer)
   Spot/
     UluwatuSpot.swift          constants: lat/lon, offshoreFrom, thresholds, time zone
   Data/
@@ -221,14 +302,29 @@ Riak/
     BestWindow.swift           pure: [HourRating], sunrise/sunset → Verdict
   Features/Forecast/
     ForecastViewModel.swift    @Observable, state: loading / loaded / failed(cached?)
-    ForecastScreen.swift       ScrollView + the cards below, .refreshable
+    ForecastScreen.swift       ScrollView + the cards below, .refreshable,
+                               owns `selectedHour: Date?` (nil = now)
+    Theme.swift                light / navy colours, card background + shadow
+                               (colour sets in Assets.xcassets, Any/Dark)
+    RatingInfoSheet.swift      the ⓘ sheet: five checks, score scale, footnote
     VerdictCard.swift
-    WaveChart.swift            Swift Charts: LineMark + RectangleMark strip + RuleMark(now),
-                               .chartXSelection(value:) for the tap/drag
-    HourDetailCard.swift       renders [Reason]
-    ConditionsCard.swift
+    WaveChart.swift            Swift Charts: AreaMark + LineMark (.catmullRom), RectangleMark
+                               for night, RuleMark + PointMark + annotation for the cursor,
+                               .chartXSelection(value: $selectedHour)
+    ConditionTiles.swift       2×2 LazyVGrid of ConditionTile, built from the selected
+                               hour's HourRating (plain words + Helps/OK/Hurts tag)
+    DetailSheet.swift          one sheet layout for all four tiles: header, picture,
+                               24 bars, one "why" line; switch on the tile kind
+    DirectionDial.swift        north-up dial with a green "best" sector and an arrow
+                               (Waves sheet only)
+    LegendRow.swift            dot + bold name + grey description + trailing value/pill
     SourceFooter.swift
-RiakTests/
+src/ios/Riak/RiakTests/
+  Fixtures/
+    marine.json                saved Marine API response (tests need no network)
+    weather.json               saved Forecast API response
+    golden_windows.json        later: made by a Python script for the golden test
+  OpenMeteoClientTests.swift
   SurfRaterTests.swift
   BestWindowTests.swift
   InputBuilderGoldenTests.swift
@@ -287,14 +383,14 @@ Also worth a few plain tests: `SurfRaterTests` (one test per row of the wind tab
 
 | When | What | Done when |
 |---|---|---|
-| Day 1 morning | `OpenMeteoClient` + `HourRecord` + merge, print in a preview | 96 merged hours on screen |
+| Day 1 morning | `OpenMeteoClient` + `HourRecord` + merge, print in a preview | 120 merged hours on screen |
 | Day 1 afternoon | `SurfRater` + `BestWindow` + their tests | Tests green |
-| Day 1 evening | `ForecastScreen`: VerdictCard, WaveChart, HourDetail, Conditions, Footer | Looks right in the simulator, light and dark |
+| Day 1 evening | `ForecastScreen`: Theme, VerdictCard, WaveChart, ConditionTiles, Footer | Looks right in the simulator, light and dark |
 | Day 2 morning | `ModelPointer`, `ForecastSource` (`openmeteo` path), cache, error states | Airplane-mode launch shows cached data |
 | Day 2 afternoon | `InputBuilder` + golden test (the portfolio "proof"), `WavePredictor` stub | Golden test green |
-| Day 2 evening | README section + screenshots | Shipped |
+| Day 2 evening | Detail sheets (one shared layout, half a day at most), README section + screenshots | Shipped |
 
-If time runs short, cut in this order: cache → `WavePredictor` (keep `InputBuilder` + golden test, they show the engineering) → hour detail selection (show the current hour only).
+If time runs short, cut in this order: detail sheets (keep Waves only) → ⓘ rating sheet → cache → `WavePredictor` (keep `InputBuilder` + golden test, they show the engineering) → chart dragging (tiles show now only).
 
 ## Open questions for you
 
